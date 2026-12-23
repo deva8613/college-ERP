@@ -9,7 +9,7 @@ import {
 } from "react-router-dom";
 import "./App.css";
 
-const API = "http://localhost:5000/api";
+const API = `${(import.meta.env.VITE_API_URL || "https://college-erp-m8vj.onrender.com").replace(/\/+$/, "")}/api`;
 
 const menu = [
   { name: "Dashboard", path: "/", icon: "▦" },

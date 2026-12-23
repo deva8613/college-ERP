@@ -1,5 +1,4 @@
 
-require('dns').setServers(['8.8.8.8', '1.1.1.1']);
 require('dotenv').config();
 
 const express = require('express');
@@ -8,11 +7,23 @@ const cors = require('cors');
 
 const app = express();
 
-// ===============================
-// CORS CONFIGURATION
-// ===============================
+const allowedOrigins = [
+    'https://college-erp-uan8.netlify.app',
+    'http://localhost:5173',
+    ...(process.env.FRONTEND_URL || '')
+        .split(',')
+        .map((origin) => origin.trim().replace(/\/+$/, ''))
+        .filter(Boolean)
+];
+
 app.use(cors({
-    origin: 'http://localhost:5173',
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+
+        return callback(null, false);
+    },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
 }));
@@ -62,32 +73,41 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI;
 
+mongoose.connection.on('error', (error) => {
+    console.error('MongoDB connection error:', error.message);
+});
+
+mongoose.connection.on('disconnected', () => {
+    console.warn('MongoDB connection disconnected');
+});
+
 // ===============================
 // START SERVER
 // ===============================
 const startServer = async () => {
     try {
         if (!MONGO_URI) {
-            throw new Error('MONGO_URI is missing in .env file');
+            throw new Error('Required environment variable MONGO_URI is not set');
         }
 
         console.log('Connecting to MongoDB Atlas...');
 
         await mongoose.connect(MONGO_URI, {
-            family: 4,
-            serverSelectionTimeoutMS: 15000,
-            connectTimeoutMS: 15000
+            serverSelectionTimeoutMS: 30000
         });
 
         console.log('MongoDB Atlas Connected Successfully');
 
-        app.listen(PORT, () => {
-            console.log(`Server running at http://localhost:${PORT}`);
-            console.log('CORS enabled for http://localhost:5173');
+        app.listen(PORT, '0.0.0.0', () => {
+            console.log(`Server listening on 0.0.0.0:${PORT}`);
+            console.log(`CORS allowed origins: ${allowedOrigins.join(', ')}`);
         });
 
     } catch (error) {
-        console.error('MongoDB / Server Startup Error:', error.message);
+        console.error('Server startup failed:', error.message);
+        if (error.name === 'MongooseServerSelectionError') {
+            console.error('Check the MongoDB Atlas IP access list, database user, and MONGO_URI.');
+        }
         process.exit(1);
     }
 };

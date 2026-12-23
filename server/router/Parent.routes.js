@@ -21,6 +21,7 @@ router.get('/:id', getParentById);
 
 // UPDATE PARENT
 router.put('/:id', updateParent);
+router.patch('/:id', updateParent);
 
 // DELETE PARENT
 router.delete('/:id', deleteParent);

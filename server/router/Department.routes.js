@@ -14,6 +14,7 @@ router.post('/add', createDepartment);
 router.get('/', getDepartments);
 router.get('/:id', getDepartmentById);
 router.put('/:id', updateDepartment);
+router.patch('/:id', updateDepartment);
 router.delete('/:id', deleteDepartment);
 
 module.exports = router;

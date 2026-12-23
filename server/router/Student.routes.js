@@ -21,6 +21,7 @@ router.get('/:id', getStudentById);
 
 // UPDATE STUDENT
 router.put('/:id', updateStudent);
+router.patch('/:id', updateStudent);
 
 // DELETE STUDENT
 router.delete('/:id', deleteStudent);

@@ -17,6 +17,7 @@ router.get('/', getStaff);
 router.get('/:id', getStaffById);
 
 router.put('/:id', updateStaff);
+router.patch('/:id', updateStaff);
 
 router.delete('/:id', deleteStaff);
 
