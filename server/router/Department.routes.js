@@ -1,6 +1,7 @@
 
 const express = require('express');
 const router = express.Router();
+const { requireAuthentication, requireRole } = require('../middleware/auth.middleware');
 
 const {
     createDepartment,
@@ -9,6 +10,8 @@ const {
     updateDepartment,
     deleteDepartment
 } = require('../controller/Department.controller');
+
+router.use(requireAuthentication, requireRole('admin'));
 
 router.post('/add', createDepartment);
 router.get('/', getDepartments);

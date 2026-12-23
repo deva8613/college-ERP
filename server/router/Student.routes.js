@@ -1,6 +1,7 @@
 
 const express = require('express');
 const router = express.Router();
+const { requireAuthentication, requireRole } = require('../middleware/auth.middleware');
 
 const {
     createStudent,
@@ -9,6 +10,8 @@ const {
     updateStudent,
     deleteStudent
 } = require('../controller/Student.controller');
+
+router.use(requireAuthentication, requireRole('admin'));
 
 // CREATE STUDENT
 router.post('/add', createStudent);

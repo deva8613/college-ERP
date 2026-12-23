@@ -2,14 +2,19 @@
 import { useEffect, useState } from "react";
 import {
   BrowserRouter,
+  Navigate,
   Routes,
   Route,
   NavLink,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 import "./App.css";
-
-const API = `${(import.meta.env.VITE_API_URL || "https://college-erp-m8vj.onrender.com").replace(/\/+$/, "")}/api`;
+import "./Auth.css";
+import { API, request } from "./api";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import { useAuth } from "./context/useAuth";
 
 const menu = [
   { name: "Dashboard", path: "/", icon: "▦" },
@@ -93,25 +98,22 @@ function displayValue(value) {
   return String(value);
 }
 
-async function request(url, options = {}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
+function Layout({ children }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [logoutError, setLogoutError] = useState("");
+  const isAdmin = user?.role === "admin";
 
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(data.error || data.message || `Error ${response.status}`);
+  async function handleLogout() {
+    setLogoutError("");
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setLogoutError(error.message);
+    }
   }
 
-  return data;
-}
-
-function Layout({ children }) {
   return (
     <div className="erp-layout">
       <aside className="sidebar">
@@ -123,26 +125,31 @@ function Layout({ children }) {
           </div>
         </div>
 
-        <p className="menu-heading">MAIN MENU</p>
-
-        <nav className="navigation">
-          {menu.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === "/"}
-              className={({ isActive }) =>
-                isActive ? "nav-link active" : "nav-link"
-              }
-            >
-              <span>{item.icon}</span>
-              {item.name}
-            </NavLink>
-          ))}
-        </nav>
+        {isAdmin ? (
+          <>
+            <p className="menu-heading">MAIN MENU</p>
+            <nav className="navigation">
+              {menu.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  end={item.path === "/"}
+                  className={({ isActive }) =>
+                    isActive ? "nav-link active" : "nav-link"
+                  }
+                >
+                  <span>{item.icon}</span>
+                  {item.name}
+                </NavLink>
+              ))}
+            </nav>
+          </>
+        ) : (
+          <p className="staff-access-note">Read-only dashboard access</p>
+        )}
 
         <div className="sidebar-bottom">
-          <span>●</span> System Online
+          <span>●</span> {isAdmin ? "Administrator access" : "Staff access"}
         </div>
       </aside>
 
@@ -156,12 +163,16 @@ function Layout({ children }) {
           <div className="admin-profile">
             <span>👤</span>
             <div>
-              <strong>Administrator</strong>
-              <small>Admin</small>
+              <strong>{user?.fullName}</strong>
+              <small>{user?.role}</small>
             </div>
+            <button className="logout-button" onClick={handleLogout} type="button">
+              Log out
+            </button>
           </div>
         </header>
 
+        {logoutError && <p className="error-message">{logoutError}</p>}
         {children}
       </main>
     </div>
@@ -169,6 +180,8 @@ function Layout({ children }) {
 }
 
 function Dashboard() {
+  const { user } = useAuth();
+  const location = useLocation();
   const [counts, setCounts] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -176,14 +189,8 @@ function Dashboard() {
   useEffect(() => {
     async function loadDashboard() {
       try {
-        const results = await Promise.all(
-          Object.keys(resources).map(async (key) => {
-            const data = await request(`${API}/${key}`);
-            return [key, getRecords(data).length];
-          })
-        );
-
-        setCounts(Object.fromEntries(results));
+        const summary = await request(`${API}/dashboard/summary`);
+        setCounts(summary);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -199,10 +206,16 @@ function Dashboard() {
       <section className="page-heading">
         <div>
           <h1>Dashboard Overview</h1>
-          <p>Welcome back! Here's what's happening in your college.</p>
+          <p>Welcome back, {user?.fullName}. Here's your college overview.</p>
         </div>
-        <span className="date-label">Academic Administration</span>
+        <span className="date-label">
+          {user?.role === "admin" ? "Academic Administration" : "Staff overview"}
+        </span>
       </section>
+
+      {location.state?.message && (
+        <p className="success-message">{location.state.message}</p>
+      )}
 
       <section className="stats-grid">
         {Object.keys(resources).map((key) => (
@@ -236,7 +249,6 @@ function Dashboard() {
 
 function ManagementPage({ type }) {
   const resource = resources[type];
-  const navigate = useNavigate();
 
   const [records, setRecords] = useState([]);
   const [options, setOptions] = useState({});
@@ -530,19 +542,54 @@ function ManagementPage({ type }) {
   );
 }
 
+function ProtectedRoute({ children, adminOnly = false }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return <div className="auth-loading">Checking your secure session...</div>;
+  }
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
+  if (adminOnly && user.role !== "admin") {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
+}
+
+function PublicRoute({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return <div className="auth-loading">Checking your secure session...</div>;
+  }
+  return user ? <Navigate to="/dashboard" replace /> : children;
+}
+
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Dashboard />} />
+        <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+        <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
+        <Route
+          path="/dashboard"
+          element={<ProtectedRoute><Dashboard /></ProtectedRoute>}
+        />
 
         {Object.keys(resources).map((key) => (
           <Route
             key={key}
             path={`/${key}`}
-            element={<ManagementPage type={key} />}
+            element={
+              <ProtectedRoute adminOnly>
+                <ManagementPage type={key} />
+              </ProtectedRoute>
+            }
           />
         ))}
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>
   );

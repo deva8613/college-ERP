@@ -1,6 +1,7 @@
 
 const express = require('express');
 const router = express.Router();
+const { requireAuthentication, requireRole } = require('../middleware/auth.middleware');
 
 const {
     createParent,
@@ -9,6 +10,8 @@ const {
     updateParent,
     deleteParent
 } = require('../controller/Parent.controller');
+
+router.use(requireAuthentication, requireRole('admin'));
 
 // CREATE PARENT
 router.post('/add', createParent);
